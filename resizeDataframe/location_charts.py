@@ -8,11 +8,15 @@ from view.TASK_COLOR_MAP import TASK_COLOR_MAP
 """--病棟毎の集計--"""
 def create_componentChart_location(filtered_data,combined_data):
     def _extract_data(df):
-        df = df[['locate','task']]
-        df=df.groupby(['locate','task']).size().reset_index(name='count')
+        df = df[['locate','task']].copy()
+        df = df[df['locate'].notnull()]
         #複数病棟記載されている場合は強制的に先頭の病棟へ統一
+        #（groupby より前に正規化する。他の2関数と順序を揃えるためで、
+        #  後から寄せると同じ病棟・同じ業務でも locate の表記の違いで
+        #  別々に集計され、円グラフに同じ業務のスライスが複数現れてしまう）
         df['locate'] = df['locate'].apply(ast.literal_eval)
         df['locate'] = df['locate'].apply(lambda x: x[0] if len(x)>0 else 'Unknown')
+        df = df.groupby(['locate','task']).size().reset_index(name='count')
         return df
     
     df = _extract_data(filtered_data if filtered_data is not None else combined_data)
