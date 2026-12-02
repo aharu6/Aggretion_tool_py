@@ -90,7 +90,13 @@ class JoinFiles:
             else:
                 dask_dfs = [dd.from_pandas(df,npartitions=1) for df in dataframes]
                 combined_df = dd.concat(dask_dfs,ignore_index=True).compute()
-                
+
+            # 場所の概念がない業務（委員会・勉強会参加・WG活動・1on1・
+            # 業務調整・休憩）は locate を消してから返す。
+            # import だけされて長く呼ばれていなかった前処理を、
+            # 結合結果に対して実際に効くよう配線した（#77）
+            combined_df = cleaning_df(combined_df)
+
             return combined_df
         
         else:

@@ -138,31 +138,3 @@ def create_download_package(charts_and_data):
     zip_buffer.seek(0)
     return zip_buffer
 
-
-def create_combined_excel(charts_and_data):
-    """
-    全てのデータフレームを1つのExcelファイルにまとめる
-    
-    Args:
-        charts_and_data: list of dict with keys 'name' and 'df'
-    
-    Returns:
-        BytesIO: Excelファイルのバイナリデータ
-    """
-    excel_buffer = BytesIO()
-    
-    with pd.ExcelWriter(excel_buffer, engine='openpyxl') as writer:
-        for item in charts_and_data:
-            name = item.get('name', 'unknown')
-            df = item.get('df')
-            
-            if df is not None and not df.empty:
-                try:
-                    # Excelのシート名は31文字まで、特殊文字を除去
-                    safe_name = _safe_name(name)[:31]
-                    df.to_excel(writer, index=False, sheet_name=safe_name)
-                except Exception as e:
-                    print(f"Error adding sheet {name}: {e}")
-    
-    excel_buffer.seek(0)
-    return excel_buffer

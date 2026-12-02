@@ -9,10 +9,6 @@ from models.locate_utils import first_location
 def _get_data(filtered_data,combined_data):
     return filtered_data if filtered_data is not None else combined_data
     
-def _calculate_time_from_count(df,time_column = "count"):
-    df['time'] = df[time_column] * 15
-    return df
-
 def _calculate_time(count,to_hours = False):
     time_min = count * 15
     return time_min / 60 if to_hours else time_min

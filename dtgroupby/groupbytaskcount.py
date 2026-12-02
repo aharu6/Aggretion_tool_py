@@ -59,6 +59,5 @@ class GroupByTaskCount:
             
             df['task'] = df['task'].map(self.model).fillna(df['task'])
             #locate=DIにおけるtask=="問い合わせ業務"をtask=="問い合わせ応需"へ変更
-            print(df)
         return df
             
