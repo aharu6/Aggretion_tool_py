@@ -1,6 +1,7 @@
 import dask.dataframe as dd
 import pandas as pd
 from models.datamodel import Datamodel
+from models.locate_utils import parse_locate
 
 
 class GroupByTaskCount:
@@ -13,16 +14,9 @@ class GroupByTaskCount:
         conditions = []
 
         def has_location(value, target):
-            if isinstance(value, (list, tuple, set)):
-                return target in value
-            if pd.isna(value):
-                return False
-            if isinstance(value, str):
-                if value == target:
-                    return True
-                # 例: "['DI']" のような文字列化リストも判定できるようにする
-                return f"'{target}'" in value or f'"{target}"' in value
-            return False
+            # locate の解釈は共通関数 parse_locate に統一（#75）。
+            # リスト／文字列化リスト／素の文字列の3形式に対応する
+            return target in parse_locate(value)
 
         if locate_select:
             df = df[df['locate'].apply(lambda x: any(has_location(x, loc) for loc in locate_select))]
