@@ -3,8 +3,8 @@ from view.TASK_COLOR_MAP import TASK_COLOR_MAP
 import plotly.express as px
 import plotly.graph_objects as go
 import pandas as pd
-import ast
 from models.task_list import Task_list
+from models.locate_utils import first_location
 
 def _get_data(filtered_data,combined_data):
     return filtered_data if filtered_data is not None else combined_data
@@ -138,18 +138,16 @@ def create_comment_data(filtered_data,combined_data):
     """
     コメント一覧用のデータを作成する。
 
-    locate が空欄（NaN/None/空文字）の行に ast.literal_eval を適用すると
-    ValueError になり概要ページ全体が落ちるため（#70）、空欄は解釈せず
-    'Unknown' に置き換える。コメント行そのものは表示対象なので、
-    他の集計関数のように行ごと除外はしない。
+    locate の解釈は共通関数 first_location（models/locate_utils）に
+    統一している（#75）。空欄（NaN/None/空文字）は 'Unknown' に
+    置き換え（#70）、素の文字列やリスト型の値でも例外にならない。
+    コメント行そのものは表示対象なので、他の集計関数のように
+    行ごと除外はしない。
     """
     df = _get_data(filtered_data, combined_data)
     df = df[['phName','comment','time','locate','date']]
     df = df[df['comment'].notnull() & (df['comment'] !='')]
-    df['locate'] = df['locate'].apply(
-        lambda x: ast.literal_eval(x) if pd.notnull(x) and str(x).strip() != '' else []
-    )
-    df['locate'] = df['locate'].apply(lambda x: x[0] if len(x)>0 else 'Unknown')
+    df['locate'] = df['locate'].apply(first_location)
     return df
 
 def comment_data(filtered_data,combined_data):

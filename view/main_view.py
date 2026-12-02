@@ -21,8 +21,8 @@ from resizeDataframe.location_charts import (
     task_per_location,
 )
 from resizeDataframe.download_utils import (create_download_package,create_df_download_package)
-import ast
 from models.task_list import Task_list
+from models.locate_utils import first_location
 
 #ユニークな病棟名の抽出
 def extract_unique_locations(dataframe):
@@ -30,8 +30,7 @@ def extract_unique_locations(dataframe):
         return []
     df = dataframe.copy()
     df = df[df['locate'].notnull()]
-    df['locate'] = df['locate'].apply(ast.literal_eval)
-    df['locate'] = df['locate'].apply(lambda x: x[0] if len(x)>0 else '')
+    df['locate'] = df['locate'].apply(lambda x: first_location(x, default=''))
     df = df[['locate']].drop_duplicates().reset_index(drop=True)
     return df['locate'].tolist()
 

@@ -2,6 +2,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 from view.TASK_COLOR_MAP import TASK_COLOR_MAP
+from models.locate_utils import first_location
 
 """描画関数"""
 
@@ -14,8 +15,7 @@ def create_componentChart_location(filtered_data,combined_data):
         #（groupby より前に正規化する。他の2関数と順序を揃えるためで、
         #  後から寄せると同じ病棟・同じ業務でも locate の表記の違いで
         #  別々に集計され、円グラフに同じ業務のスライスが複数現れてしまう）
-        df['locate'] = df['locate'].apply(ast.literal_eval)
-        df['locate'] = df['locate'].apply(lambda x: x[0] if len(x)>0 else 'Unknown')
+        df['locate'] = df['locate'].apply(first_location)
         df = df.groupby(['locate','task']).size().reset_index(name='count')
         return df
     
@@ -44,14 +44,12 @@ def componentChart_location(filtered_data,combined_data):
     #TODO:データが存在しない場合はst.infoで通知
 
 """--時間の合計--"""
-import ast
 
 def create_fig_time_per_location(filtered_data, combined_data, colormap=None):
     def _extract_locate_data(df):
         df = df[['locate']].copy()
         df = df[df['locate'].notnull()]
-        df['locate']= df['locate'].apply(ast.literal_eval)
-        df['locate'] = df['locate'].apply(lambda x: x[0] if len(x)>0 else 'Unknown')
+        df['locate'] = df['locate'].apply(first_location)
         df = df[df['locate'] != 'Unknown']
         df = df.groupby('locate').size().reset_index(name='time')
         df['time'] = df['time']*15
@@ -82,8 +80,7 @@ def create_fig_task_per_location(filtered_data, combined_data):
     def _extract_data(df):
         df = df[['locate','task']]
         df = df[df['locate'].notnull()]
-        df['locate'] = df['locate'].apply(ast.literal_eval)
-        df['locate'] = df['locate'].apply(lambda x: x[0] if len(x)>0 else 'Unknown')
+        df['locate'] = df['locate'].apply(first_location)
         df = df.groupby(['locate','task']).size().reset_index(name='count')
         df['time'] = df['count']*15
         df['time'] = df['time']/60
