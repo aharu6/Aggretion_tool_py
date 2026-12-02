@@ -366,18 +366,22 @@ def collect_all_charts_data(filtered_data, combined_data,task_list=None):
     # 各関数からデータを抽出（表示はせずにデータのみ取得）
     for task in task_list:
         definition = definitions.get(task, {})
+        # lambda の中で definition をそのまま参照すると、Python の
+        # 遅延束縛により実行時点の値（＝ループ最後の業務の定義）を
+        # 見てしまう。task と同様にデフォルト引数で束縛し、この周の
+        # 定義を固定する（to_hours の取り違え防止）
         if definition.get('chart_func') == 'simple_task_time_chart':
             data_functions.append(
                 (definition.get('task_name', f"chart_{task}"), 
-                lambda t=task: ChartDataExtractor(filtered_data, combined_data).extract_task_data(
-                    task_name=t, to_hours=definition.get('to_hours', False)
+                lambda t=task, d=definition: ChartDataExtractor(filtered_data, combined_data).extract_task_data(
+                    task_name=t, to_hours=d.get('to_hours', False)
                 ))
             )
         elif definition.get('chart_func') == 'count_task_chart':
             data_functions.append(
                 (definition.get('task_name', f"chart_{task}"), 
-                lambda t=task: ChartDataExtractor(filtered_data, combined_data)._create_count_chart_data(
-                    task_name=t, colors=PLOTLY_COLORS, to_hours=definition.get('to_hours', False)
+                lambda t=task, d=definition: ChartDataExtractor(filtered_data, combined_data)._create_count_chart_data(
+                    task_name=t, colors=PLOTLY_COLORS, to_hours=d.get('to_hours', False)
                 )))
         else:
             print(f"Warning: タスク '{task}' はTask_listに定義がないため、収集をスキップしました")
