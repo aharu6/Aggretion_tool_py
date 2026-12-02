@@ -3,6 +3,7 @@ import pandas as pd
 from io import StringIO
 import chardet
 import re
+import streamlit as st
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from resizeDataframe.creaningDataframe import cleaning_df
 class JoinFiles:
@@ -29,10 +30,17 @@ class JoinFiles:
         combined_df = None
 
         def process_single_file(file):
+            """1ファイルを読み込む。
+
+            戻り値: 成功時は (DataFrame, None)、読み込めずスキップする
+            場合は (None, (ファイル名, 理由)) を返す。スキップを
+            print だけで済ませると Streamlit の画面に何も出ず、
+            そのファイルのデータが集計から漏れたことに利用者が
+            気付けないため、理由を呼び出し側で集めて警告表示する（#74）
+            """
             date_part = re.search(r'(\d{4}-\d{1,2}-\d{1,2})', file.name)
             if date_part is None:
-                print(f"ファイル名から日付を取得できませんでした: {file.name}")
-                return None
+                return None, (file.name, "ファイル名から日付（YYYY-M-D形式）を取得できませんでした")
             try:
                 if hasattr(file,"read"):
                     content = StringIO(safe_decode(file.getvalue()))
@@ -42,10 +50,10 @@ class JoinFiles:
                     
 
                 df["date"] = pd.to_datetime(date_part.group(0), format="%Y-%m-%d")
-                return df
+                return df, None
             except Exception as e:
                 print(f"ファイルの処理中にエラーが発生しました: {file.name}, エラー: {e}")
-                return None
+                return None, (file.name, f"読み込みに失敗しました: {e}")
         
         # 以前は作業フォルダ配下のサブフォルダも走査して CSV を読んでいたが、
         # その結果はアップロード分の結合で常に上書き（または破棄）され
@@ -53,13 +61,25 @@ class JoinFiles:
         # サブフォルダに CSV があると AttributeError で結合全体が落ちた。
         # アップロード方式に一本化し、走査処理は削除した（#73）
         dataframes=[] 
+        skipped_files=[]
         with ThreadPoolExecutor(max_workers=4) as executor:
             future_to_file = {executor.submit(process_single_file,file):file for file in self.files}
 
             for future in as_completed(future_to_file):
-                df = future.result()
+                df, skipped_info = future.result()
                 if df is not None:
                     dataframes.append(df)
+                if skipped_info is not None:
+                    skipped_files.append(skipped_info)
+
+        if skipped_files:
+            details = "\n".join(
+                f"- {name}: {reason}" for name, reason in skipped_files
+            )
+            st.warning(
+                "次のファイルは読み込めなかったため、集計から除外しました:\n"
+                + details
+            )
 
                 
         if dataframes:
