@@ -60,13 +60,20 @@ class JoinFiles:
         # 使われなかったうえ、文字列パスを process_single_file に渡すため
         # サブフォルダに CSV があると AttributeError で結合全体が落ちた。
         # アップロード方式に一本化し、走査処理は削除した（#73）
-        dataframes=[] 
+        dataframes=[]
         skipped_files=[]
         with ThreadPoolExecutor(max_workers=4) as executor:
             future_to_file = {executor.submit(process_single_file,file):file for file in self.files}
 
+            # 完了順（as_completed）で結合すると、行の並びが実行ごとに
+            # 変わってしまう（#80）。結果はアップロードされたファイルの
+            # 順序で並べ直してから結合し、順序を決定的にする。
+            results = {}
             for future in as_completed(future_to_file):
-                df, skipped_info = future.result()
+                results[future_to_file[future]] = future.result()
+
+            for file in self.files:
+                df, skipped_info = results[file]
                 if df is not None:
                     dataframes.append(df)
                 if skipped_info is not None:
@@ -90,6 +97,14 @@ class JoinFiles:
             else:
                 dask_dfs = [dd.from_pandas(df,npartitions=1) for df in dataframes]
                 combined_df = dd.concat(dask_dfs,ignore_index=True).compute()
+
+            # 結合後は日付順に安定ソートし、同じデータからは常に
+            # 同じ行順の結果が得られるようにする（#80）。
+            # 同一日付内はファイル順・元の行順を保つ（kind="stable"）。
+            if "date" in combined_df.columns:
+                combined_df = combined_df.sort_values(
+                    "date", kind="stable"
+                ).reset_index(drop=True)
 
             # 場所の概念がない業務（委員会・勉強会参加・WG活動・1on1・
             # 業務調整・休憩）は locate を消してから返す。
