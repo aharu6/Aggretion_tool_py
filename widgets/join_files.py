@@ -3,6 +3,7 @@ import pandas as pd
 from io import StringIO
 import chardet
 import re
+import hashlib
 import streamlit as st
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from resizeDataframe.creaningDataframe import cleaning_df
@@ -66,10 +67,32 @@ class JoinFiles:
         # 使われなかったうえ、文字列パスを process_single_file に渡すため
         # サブフォルダに CSV があると AttributeError で結合全体が落ちた。
         # アップロード方式に一本化し、走査処理は削除した（#73）
+        # 同じファイル（ファイル名と中身が一致）を誤って2回アップロード
+        # すると二重計上されてしまうため、2件目以降は警告して除外する
+        # （#81。本人の決定 2026-12-07）
+        unique_files = []
+        duplicate_files = []
+        seen_keys = set()
+        for file in self.files:
+            if hasattr(file, "getvalue"):
+                key = (file.name, hashlib.sha256(file.getvalue()).hexdigest())
+            else:
+                key = (str(file), None)
+            if key in seen_keys:
+                duplicate_files.append(file.name if hasattr(file, "name") else str(file))
+            else:
+                seen_keys.add(key)
+                unique_files.append(file)
+        if duplicate_files:
+            st.warning(
+                "次のファイルは同じファイルが重複していたため、集計から除外しました:\n"
+                + "\n".join(f"- {name}" for name in duplicate_files)
+            )
+
         dataframes=[]
         skipped_files=[]
         with ThreadPoolExecutor(max_workers=4) as executor:
-            future_to_file = {executor.submit(process_single_file,file):file for file in self.files}
+            future_to_file = {executor.submit(process_single_file,file):file for file in unique_files}
 
             # 完了順（as_completed）で結合すると、行の並びが実行ごとに
             # 変わってしまう（#80）。結果はアップロードされたファイルの
@@ -78,7 +101,7 @@ class JoinFiles:
             for future in as_completed(future_to_file):
                 results[future_to_file[future]] = future.result()
 
-            for file in self.files:
+            for file in unique_files:
                 df, skipped_info = results[file]
                 if df is not None:
                     dataframes.append(df)
