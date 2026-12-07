@@ -107,7 +107,10 @@ def create_task_heatmap(filtered_data,combined_data):
         df['sort_time'] = df["time"].astype(str).fillna("")
         df["sort_time"]=df["sort_time"].str.strip().str.split(" ").str[0]
         df["sort_time"]=pd.to_datetime(df["sort_time"],format="%H:%M",errors="coerce")
-        df.sort_values("sort_time")
+        # sort_values は新しい DataFrame を返すため、代入しないと
+        # ソート結果が捨てられてしまう（#78）。時刻順に並べ替えることで、
+        # ヒートマップの時間軸の並びが入力順に依存しなくなる。
+        df = df.sort_values("sort_time", kind="stable")
         return df
     
     df = _extract_data(filtered_data if filtered_data is not None else combined_data)
