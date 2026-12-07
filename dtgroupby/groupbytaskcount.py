@@ -10,7 +10,10 @@ class GroupByTaskCount:
         self.model = Datamodel().old_new_taskname_map()
 
     def group_by_task_count(self, locate_select, name_select, date_range,taskname_tydir):
-        df = self.dataframe
+        # フィルタが無い場合は self.dataframe そのものが返り、後段の
+        # .loc 代入（count の0化や業務名の置換）で呼び出し元の元データを
+        # 書き換えてしまう（#81）。最初にコピーして元データを守る。
+        df = self.dataframe.copy()
         conditions = []
 
         def has_location(value, target):

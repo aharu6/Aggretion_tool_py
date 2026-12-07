@@ -13,18 +13,24 @@ class JoinFiles:
 
     def join(self):
         def safe_decode(file_bytes):
-            encodings = ['utf-8', 'shift_jis', 'euc_jp', 'utf-16']
             """複数のエンコーディングを試してファイルをデコード"""
-            detected =chardet.detect(file_bytes)
+            encodings = ['utf-8', 'shift_jis', 'euc_jp', 'utf-16']
+            detected = chardet.detect(file_bytes)
             if detected['encoding']:
                 encodings.insert(0, detected['encoding'])
 
-                for encoding in encodings:
-                    try:
-                        return file_bytes.decode(encoding)
-                    except UnicodeDecodeError:
-                        continue
-            raise UnicodeDecodeError("すべてのエンコーディングでデコードに失敗しました。")
+            # chardet が encoding=None を返した経路でも、候補を順に試す
+            # （以前は if の中でのみ試行していたため、その経路では
+            # 引数不足の UnicodeDecodeError で TypeError になっていた。#81）
+            for encoding in encodings:
+                try:
+                    return file_bytes.decode(encoding)
+                except (UnicodeDecodeError, LookupError):
+                    continue
+            raise UnicodeDecodeError(
+                "unknown", file_bytes, 0, 1,
+                "すべてのエンコーディングでデコードに失敗しました。",
+            )
         
         
         combined_df = None
