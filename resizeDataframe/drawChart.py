@@ -153,6 +153,60 @@ def comment_data(filtered_data,combined_data):
     df = create_comment_data(filtered_data,combined_data)
     st.dataframe(df,column_config={'phName':'薬剤師名','comment':'コメント','time':'時間','locate':'病棟','date':'日付'})
 
+"""--薬剤管理情報提供書の宛先別集計（#95）--"""
+# daily-report #426 で、薬剤管理情報提供書の作成時に選んだ宛先が
+# comment 列へ追記される。その文言を手がかりに宛先を判定する。
+# 3つ目の宛先（c）は未確定のため、どちらの文言も含まない行は
+# 「未分類」として数える（取りこぼしを可視化する）。c が判明したら
+# この対応表に1行足すだけでよい。
+REPORT_TASK_KEYWORD = "薬剤管理情報提供書"
+REPORT_DESTINATIONS = [
+    ("保険薬局への情報提供", "保険薬局"),
+    ("病院等他の医療機関への情報提供", "病院等他の医療機関"),
+]
+
+def classify_report_destination(comment):
+    """
+    comment の文言から薬剤管理情報提供書の宛先を判定する。
+
+    daily-report 側では選択した宛先の文言が comment へ追記される
+    想定（#426）。comment が空・欠損の場合は「未分類」を返す。
+    """
+    if not isinstance(comment, str):
+        return "未分類"
+    for phrase, label in REPORT_DESTINATIONS:
+        if phrase in comment:
+            return label
+    return "未分類"
+
+def create_report_destination_data(filtered_data, combined_data):
+    """
+    薬剤管理情報提供書の作成行を宛先別に集計する（#95）。
+
+    対象は task に「薬剤管理情報提供書」を含む行。宛先ごとに
+    件数（count 列の合計）と時間（time 列の合計）を出す。
+    対象行が無ければ空の DataFrame を返す。
+    """
+    df = _get_data(filtered_data, combined_data)
+    df = df[df["task"].astype(str).str.contains(REPORT_TASK_KEYWORD, na=False)].copy()
+    if df.empty:
+        return df
+    df["宛先"] = df["comment"].apply(classify_report_destination)
+    summary = (
+        df.groupby("宛先", as_index=False)
+        .agg(件数=("count", "sum"), 時間=("time", "sum"))
+        .sort_values("宛先")
+        .reset_index(drop=True)
+    )
+    return summary
+
+def report_destination_data(filtered_data, combined_data):
+    df = create_report_destination_data(filtered_data, combined_data)
+    if df.empty:
+        st.markdown("薬剤管理情報提供書の記録はありません")
+    else:
+        st.dataframe(df)
+
 """--個人ごとの集計 ・業務割合--"""
 def create_self_task_ratio(filtered_data,combined_data):
     def _extract_data(df):
@@ -314,6 +368,10 @@ def collect_about_chart(filtered_data, combined_data):
         df = create_comment_data(filtered_data,combined_data)
         return None,df  # グラフは不要なのでNoneを返す
     
+    def get_report_destination_data():
+        df = create_report_destination_data(filtered_data,combined_data)
+        return None,df  # グラフは不要なのでNoneを返す
+    
     def get_self_task_ratio():
         fig,df = create_self_task_ratio(filtered_data,combined_data)
         return fig,df
@@ -331,6 +389,7 @@ def collect_about_chart(filtered_data, combined_data):
         ('業務内容ごとの件数と1件あたりの時間', get_count_task),
         ('時間帯ごとに業務が記録された回数', get_task_heatmap),
         ('その他コメント', get_comment_data),
+        ('薬剤管理情報提供書の宛先別集計', get_report_destination_data),
         ('個人ごとの集計・業務割合', get_self_task_ratio),
         ('個人ごとの集計・時間・件数・1件あたりの時間', get_time_self_count),
         ('平均時間・件数・1件あたりの時間', get_time_count_avg),

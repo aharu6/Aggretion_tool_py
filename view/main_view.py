@@ -7,6 +7,7 @@ from resizeDataframe.drawChart import (
     task_heatmap,
     time_count_avg,
     comment_data,
+    report_destination_data,
     total_time_per_task,
     self_task_ratio,
     collect_all_charts_data,
@@ -131,6 +132,8 @@ def View():
             task_heatmap(filtered_data,combined_data)
             st.subheader("その他コメント")
             comment_data(filtered_data,combined_data)
+            st.subheader("薬剤管理情報提供書の宛先別集計")
+            report_destination_data(filtered_data,combined_data)
 
             st.subheader("個人ごとの集計")
             st.markdown("業務割合")
