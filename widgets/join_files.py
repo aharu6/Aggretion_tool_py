@@ -56,7 +56,17 @@ class JoinFiles:
                     df = pd.read_csv(file)
                     
 
-                df["date"] = pd.to_datetime(date_part.group(0), format="%Y-%m-%d")
+                # 日付はファイル内の date 列を優先する（本人の決定
+                # 2026-12-07、#81）。以前はファイル名の日付で一律に
+                # 上書きしていたため、複数日分を含むファイルだと
+                # 期間フィルタがすべてファイル名の日付で判定されていた。
+                # date 列が無い・解釈できない行だけ、ファイル名の日付で補う。
+                filename_date = pd.to_datetime(date_part.group(0), format="%Y-%m-%d")
+                if "date" in df.columns:
+                    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+                    df["date"] = df["date"].fillna(filename_date)
+                else:
+                    df["date"] = filename_date
                 return df, None
             except Exception as e:
                 print(f"ファイルの処理中にエラーが発生しました: {file.name}, エラー: {e}")
