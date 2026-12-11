@@ -19,6 +19,7 @@ ValueError）になり、アップロード直後の処理でアプリ全体が�
   複数病棟が記載された行を先頭の病棟に寄せる集計で使う
 """
 import ast
+import re
 
 import pandas as pd
 
@@ -58,7 +59,12 @@ def parse_locate(value):
         if isinstance(parsed, (list, tuple, set)):
             return list(parsed)
         return [str(parsed)]
-    return [text]
+    # 区切り文字で病棟名が並列された素の文字列（例: "DI,3F" "DI・3F"）は
+    # 分割して返す。分割しないと "DI" と一致せず、DI の問い合わせ業務が
+    # 問い合わせ応需に変換されない（#53）。
+    parts = [p.strip() for p in re.split(r"[,、・/／]", text)]
+    parts = [p for p in parts if p]
+    return parts if parts else [text]
 
 
 def first_location(value, default="Unknown"):
