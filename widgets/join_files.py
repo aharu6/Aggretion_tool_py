@@ -15,7 +15,11 @@ class JoinFiles:
     def join(self):
         def safe_decode(file_bytes):
             """複数のエンコーディングを試してファイルをデコード"""
-            encodings = ['utf-8', 'shift_jis', 'euc_jp', 'utf-16']
+            # cp932 は Windows の「ANSI」保存（メモ帳等）の実体で、
+            # shift_jis の上位互換。①～髙﨑など cp932 固有文字を含む
+            # ファイルは shift_jis ではデコードに失敗するため候補に入れる（#62）。
+            # utf-16 は誤判定でも例外にならず文字化けのまま通ってしまうので最後に置く。
+            encodings = ['utf-8', 'cp932', 'shift_jis', 'euc_jp', 'utf-16']
             detected = chardet.detect(file_bytes)
             if detected['encoding']:
                 encodings.insert(0, detected['encoding'])
